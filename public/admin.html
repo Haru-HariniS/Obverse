@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBVERSE — Archive Admin Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1747e6',
+            surface: '#e4e4e4',
+            'on-surface': '#0d0d0d',
+            'surface-container-lowest': '#fafafa',
+            'surface-container-low': '#f2f2f2',
+            'surface-container': '#efefef',
+            'on-surface-variant': '#454747',
+            'outline-variant': '#c6c6c6'
+          },
+          fontFamily: { sans: ['"Inter Tight"', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background: #e4e4e4; color: #0d0d0d; font-family: 'Inter Tight', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 border-b border-outline-variant bg-surface">
+    <div class="max-w-[1440px] mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-6">
+        <a href="/lookbook" class="text-xs uppercase tracking-widest text-on-surface-variant hover:text-on-surface">← Lookbook</a>
+        <a href="/catalog" class="text-xs uppercase tracking-widest text-on-surface-variant hover:text-on-surface">Catalog</a>
+        <a href="/orders" class="text-xs uppercase tracking-widest text-on-surface-variant hover:text-on-surface">Orders</a>
+      </div>
+      <span class="text-lg font-semibold tracking-tight">OBVERSE / ADMIN</span>
+      <div class="flex items-center gap-2">
+        <input id="tokenInput" type="password" placeholder="Admin Token" class="bg-surface-container-lowest border border-outline-variant px-3 py-1.5 text-xs w-44 focus:ring-0 focus:border-on-surface" />
+        <button id="btnAuth" class="px-4 py-1.5 bg-on-surface text-surface text-xs uppercase tracking-widest hover:bg-primary transition-colors">Unlock</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] w-full mx-auto px-6 py-8 flex flex-col gap-8">
+    <div id="authNotice" class="border border-outline-variant bg-surface-container-low p-6 text-sm text-on-surface-variant">
+      Enter your <code class="text-on-surface font-medium">ADMIN_TOKEN</code> (default: <code>obverse-admin-2026</code>) and click <strong>Unlock</strong> to manage inventory, orders, and asset verification.
+    </div>
+
+    <div id="adminContent" class="hidden flex flex-col gap-8">
+      <!-- Metrics -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-surface-container-low border border-outline-variant p-5">
+          <span class="block text-[11px] uppercase tracking-widest text-on-surface-variant">Products</span>
+          <span id="mProducts" class="text-3xl font-light tabular-nums mt-1 block">0</span>
+        </div>
+        <div class="bg-surface-container-low border border-outline-variant p-5">
+          <span class="block text-[11px] uppercase tracking-widest text-on-surface-variant">Low Stock (≤5)</span>
+          <span id="mLowStock" class="text-3xl font-light tabular-nums mt-1 block">0</span>
+        </div>
+        <div class="bg-surface-container-low border border-outline-variant p-5">
+          <span class="block text-[11px] uppercase tracking-widest text-on-surface-variant">Orders</span>
+          <span id="mOrders" class="text-3xl font-light tabular-nums mt-1 block">0</span>
+        </div>
+        <div class="bg-surface-container-low border border-outline-variant p-5">
+          <span class="block text-[11px] uppercase tracking-widest text-on-surface-variant">Revenue (USD)</span>
+          <span id="mRevenue" class="text-3xl font-light text-primary tabular-nums mt-1 block">$0.00</span>
+        </div>
+      </section>
+
+      <!-- Inventory Table -->
+      <section class="bg-surface-container-low border border-outline-variant">
+        <div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between bg-surface-container">
+          <h2 class="text-sm font-medium uppercase tracking-widest">Inventory &amp; Asset Caption Registry</h2>
+          <button id="btnCheckAssets" class="px-3 py-1.5 border border-outline-variant bg-surface-container-lowest text-xs uppercase tracking-wider hover:border-on-surface">Verify Disk Assets</button>
+        </div>
+        <div id="assetHealthBanner" class="hidden px-6 py-3 border-b border-outline-variant text-xs"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-outline-variant text-[11px] uppercase tracking-wider text-on-surface-variant">
+                <th class="py-3 px-4">Plate</th>
+                <th class="py-3 px-4">SKU / Name</th>
+                <th class="py-3 px-4">Verified Caption</th>
+                <th class="py-3 px-4">Price (USD)</th>
+                <th class="py-3 px-4">Stock</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productsTbody" class="divide-y divide-outline-variant"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Orders Table -->
+      <section class="bg-surface-container-low border border-outline-variant">
+        <div class="px-6 py-4 border-b border-outline-variant bg-surface-container">
+          <h2 class="text-sm font-medium uppercase tracking-widest">Orders &amp; Fulfillment Status</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-outline-variant text-[11px] uppercase tracking-wider text-on-surface-variant">
+                <th class="py-3 px-4">Order #</th>
+                <th class="py-3 px-4">Customer</th>
+                <th class="py-3 px-4">Items</th>
+                <th class="py-3 px-4">Total</th>
+                <th class="py-3 px-4">Status</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTbody" class="divide-y divide-outline-variant"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      let adminToken = sessionStorage.getItem('obverse_admin_token') || '';
+      const tokenInput = document.getElementById('tokenInput');
+      if (adminToken) tokenInput.value = adminToken;
+
+      async function adminFetch(url, opts = {}) {
+        const res = await fetch(url, {
+          ...opts,
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': adminToken,
+            ...(opts.headers || {})
+          }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+      }
+
+      async function loadSummary() {
+        try {
+          const data = await adminFetch('/api/admin/summary');
+          document.getElementById('authNotice').classList.add('hidden');
+          document.getElementById('adminContent').classList.remove('hidden');
+
+          document.getElementById('mProducts').textContent = data.metrics.totalProducts;
+          document.getElementById('mLowStock').textContent = data.metrics.lowStockCount;
+          document.getElementById('mOrders').textContent = data.metrics.totalOrders;
+          document.getElementById('mRevenue').textContent = '$' + Number(data.metrics.revenueUsd).toLocaleString('en-US', { minimumFractionDigits: 2 });
+
+          const pBody = document.getElementById('productsTbody');
+          pBody.innerHTML = data.products.map(p => `
+            <tr data-pid="${p.id}">
+              <td class="py-3 px-4"><img src="${p.image_path}" alt="${p.alt_text}" class="w-12 h-16 object-cover border border-outline-variant bg-surface" /></td>
+              <td class="py-3 px-4">
+                <div class="font-medium">${p.name}</div>
+                <div class="text-xs text-on-surface-variant">${p.sku} · ${p.collab}</div>
+              </td>
+              <td class="py-3 px-4 max-w-xs text-xs text-on-surface-variant">${p.caption}</td>
+              <td class="py-3 px-4"><input type="number" class="p-price w-24 border border-outline-variant bg-surface-container-lowest px-2 py-1 text-xs tabular-nums" value="${p.price_usd}" /></td>
+              <td class="py-3 px-4"><input type="number" class="p-stock w-20 border border-outline-variant bg-surface-container-lowest px-2 py-1 text-xs tabular-nums" value="${p.stock}" /></td>
+              <td class="py-3 px-4 text-right space-x-2">
+                <button class="btn-save px-3 py-1 bg-on-surface text-surface text-xs uppercase tracking-wider hover:bg-primary">Save</button>
+              </td>
+            </tr>
+          `).join('');
+
+          pBody.querySelectorAll('tr').forEach(tr => {
+            tr.querySelector('.btn-save').addEventListener('click', async () => {
+              const id = tr.getAttribute('data-pid');
+              const price_usd = Number(tr.querySelector('.p-price').value);
+              const stock = parseInt(tr.querySelector('.p-stock').value, 10);
+              await adminFetch(`/api/admin/products/${id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ price_usd, stock })
+              });
+              loadSummary();
+            });
+          });
+
+          const oBody = document.getElementById('ordersTbody');
+          const statuses = ['Confirmed', 'Inspection', 'In Transit', 'Delivered', 'Cancelled'];
+          oBody.innerHTML = data.orders.map(o => `
+            <tr data-oid="${o.id}">
+              <td class="py-3 px-4 font-medium tabular-nums">#${o.order_number}</td>
+              <td class="py-3 px-4">
+                <div>${o.customer_name}</div>
+                <div class="text-xs text-on-surface-variant">${o.customer_email}</div>
+              </td>
+              <td class="py-3 px-4 text-xs text-on-surface-variant">${(o.items || []).map(i => `${i.title} (${i.size}×${i.qty})`).join(', ')}</td>
+              <td class="py-3 px-4 text-primary font-medium tabular-nums">$${Number(o.total_usd).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+              <td class="py-3 px-4">
+                <select class="o-status border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-xs uppercase tracking-wider">
+                  ${statuses.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </td>
+            </tr>
+          `).join('');
+
+          oBody.querySelectorAll('tr').forEach(tr => {
+            tr.querySelector('.o-status').addEventListener('change', async (e) => {
+              const id = tr.getAttribute('data-oid');
+              await adminFetch(`/api/admin/orders/${id}/status`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status: e.target.value })
+              });
+              loadSummary();
+            });
+          });
+        } catch (err) {
+          document.getElementById('authNotice').classList.remove('hidden');
+          document.getElementById('authNotice').textContent = err.message;
+          document.getElementById('adminContent').classList.add('hidden');
+        }
+      }
+
+      document.getElementById('btnAuth').addEventListener('click', () => {
+        adminToken = tokenInput.value.trim();
+        sessionStorage.setItem('obverse_admin_token', adminToken);
+        loadSummary();
+      });
+
+      document.getElementById('btnCheckAssets').addEventListener('click', async () => {
+        const banner = document.getElementById('assetHealthBanner');
+        const res = await fetch('/api/health/assets');
+        const data = await res.json();
+        banner.classList.remove('hidden');
+        banner.className = data.ok
+          ? 'px-6 py-3 border-b border-outline-variant text-xs bg-surface-container-lowest text-primary'
+          : 'px-6 py-3 border-b border-outline-variant text-xs bg-red-50 text-red-700';
+        banner.textContent = `Asset Integrity Check: ${data.ok ? 'PASS' : 'FAIL'} — ${data.totalChecked} assets checked, ${data.failures} failures.`;
+      });
+
+      if (adminToken) loadSummary();
+    })();
+  </script>
+</body>
+</html>
