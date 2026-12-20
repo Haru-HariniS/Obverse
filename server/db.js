@@ -3,7 +3,7 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const rawDbPath = process.env.DB_PATH || './data/obverse.db';
+const rawDbPath = process.env.DB_PATH || (process.env.VERCEL ? '/tmp/obverse.db' : './data/obverse.db');
 const DB_PATH = path.isAbsolute(rawDbPath) ? rawDbPath : path.resolve(ROOT_DIR, rawDbPath);
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });

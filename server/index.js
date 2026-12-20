@@ -102,7 +102,11 @@ function verifyStartupAssets() {
   console.log(`[OBVERSE] Verified ${okCount} seeded look & product assets on disk across ${presentCategories.size} categories.`);
 }
 
-app.listen(PORT, () => {
-  verifyStartupAssets();
-  console.log(`[OBVERSE] Server running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    verifyStartupAssets();
+    console.log(`[OBVERSE] Server running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
